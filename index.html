@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情報基礎用語 50問チャレンジ</title>
+<style>
+:root{--main:#4338ca;--dark:#1f2937;--bg:#f5f7fb;--ok:#15803d;--ng:#dc2626}
+*{box-sizing:border-box} body{margin:0;font-family:"Yu Gothic",Meiryo,system-ui,sans-serif;background:var(--bg);color:var(--dark)}
+header{background:linear-gradient(135deg,#312e81,#4f46e5);color:white;padding:24px 16px}
+header .wrap,.wrap{max-width:900px;margin:auto}.brand{font-size:28px;font-weight:800}.sub{opacity:.9;margin-top:5px}
+main{padding:24px 16px 50px}.card{background:white;border-radius:18px;padding:24px;box-shadow:0 8px 30px #00000012;margin-bottom:18px}
+.hidden{display:none}.center{text-align:center}.btn{border:0;border-radius:12px;padding:13px 22px;font-weight:700;cursor:pointer;font-size:16px}
+.primary{background:var(--main);color:white}.secondary{background:#e5e7eb;color:#111827}.danger{background:#fee2e2;color:#991b1b}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:150px;background:#f3f4f6;border-radius:12px;padding:14px}.stat b{font-size:24px;display:block}
+.progress{height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden}.bar{height:100%;background:#6366f1;width:0%;transition:.25s}
+.qno{font-weight:800;color:#4f46e5}.definition{font-size:20px;line-height:1.8;background:#f8fafc;border-left:5px solid #6366f1;padding:18px;border-radius:10px;margin:18px 0}
+.options{display:grid;gap:12px}.option{width:100%;text-align:left;background:white;border:2px solid #d1d5db;padding:15px;border-radius:12px;cursor:pointer;font-size:17px}
+.option:hover{border-color:#6366f1;background:#eef2ff}.option.correct{border-color:var(--ok);background:#dcfce7}.option.wrong{border-color:var(--ng);background:#fee2e2}
+.option:disabled{cursor:default}.feedback{margin-top:15px;padding:15px;border-radius:12px;font-weight:700}
+.feedback.ok{background:#dcfce7;color:#166534}.feedback.ng{background:#fee2e2;color:#991b1b}
+.review-item{padding:14px;border-bottom:1px solid #e5e7eb}.review-item:last-child{border:0}.pill{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:99px;padding:3px 9px;font-size:12px;margin-right:7px}
+.history{font-size:14px;color:#4b5563}.small{font-size:13px;color:#6b7280}
+@media(max-width:600px){.definition{font-size:17px}.brand{font-size:22px}.card{padding:18px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand">💻 情報基礎用語 50問チャレンジ</div><div class="sub">1問2点・100点満点｜何度でも挑戦OK</div></div></header>
+<main class="wrap">
+<section id="start" class="card center">
+<h1>情報基礎用語トレーニング</h1>
+<p>データベースから毎回50問を自動抽選します。<br>4択の選択肢も毎回シャッフルされます。</p>
+<div class="stats">
+<div class="stat"><b id="bankCount">-</b>問</div>
+<div class="stat"><b>50</b>問/回</div>
+<div class="stat"><b>100</b>点</div>
+</div>
+<br><button class="btn primary" onclick="startQuiz()">🚀 学習スタート</button>
+<p class="small">※同じ問題が再び出ることがあります。何度も繰り返して定着を目指します。</p>
+</section>
+
+<section id="quiz" class="hidden">
+<div class="card">
+<div style="display:flex;justify-content:space-between"><span class="qno" id="qno">第1問</span><b id="score">0点</b></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="definition" id="definition"></div>
+<div class="options" id="options"></div>
+<div id="feedback"></div>
+<br><button id="nextBtn" class="btn primary hidden" onclick="nextQuestion()">次の問題 ▶</button>
+</div>
+</section>
+
+<section id="result" class="hidden">
+<div class="card center">
+<h1>🎉 結果発表</h1>
+<div style="font-size:56px;font-weight:900;color:#4338ca" id="finalScore">0点</div>
+<p id="resultText"></p>
+<button class="btn primary" onclick="startQuiz()">🔄 もう一度挑戦</button>
+<button class="btn secondary" onclick="showReview()">📖 間違いを復習</button>
+</div>
+<div id="review" class="card hidden"><h2>今回の復習</h2><div id="reviewList"></div></div>
+<div class="card"><h2>学習履歴</h2><div id="history"></div><button class="btn danger" onclick="clearHistory()">履歴を削除</button></div>
+</section>
+</main>
+<script src="data.js"></script>
+<script>
+let quiz=[], current=0, score=0, answered=false, mistakes=[];
+
+const $=id=>document.getElementById(id);
+$("bankCount").textContent=QUESTION_BANK.length;
+
+function shuffle(a){return [...a].sort(()=>Math.random()-0.5)}
+function makeOptions(correct){
+  // 正解と同じカテゴリを優先し、用語そのものが似ているものを混ぜる
+  const target=QUESTION_BANK.find(x=>x.answer===correct);
+  let pool=QUESTION_BANK.filter(x=>x.answer!==correct);
+  let same=shuffle(pool.filter(x=>x.category===target.category));
+  let others=shuffle(pool.filter(x=>x.category!==target.category));
+  let candidates=[...same,...others];
+  // 似た文字列を少し優先（長い共通部分を評価）
+  const scoreSim=(a,b)=>{
+    let s=0;
+    for(let i=0;i<Math.min(a.length,b.length);i++) if(a[i]===b[i]) s++; else break;
+    if(a.includes(b)||b.includes(a)) s+=4;
+    return s;
+  };
+  candidates.sort((a,b)=>scoreSim(b.answer,correct)-scoreSim(a.answer,correct)+Math.random()-.5);
+  return shuffle([correct,...candidates.slice(0,3).map(x=>x.answer)]);
+}
+function startQuiz(){
+  quiz=shuffle(QUESTION_BANK).slice(0,50);
+  current=0; score=0; mistakes=[]; answered=false;
+  $("start").classList.add("hidden");$("result").classList.add("hidden");$("quiz").classList.remove("hidden");
+  renderQuestion();
+}
+function renderQuestion(){
+  const q=quiz[current]; answered=false;
+  $("qno").textContent=`第${current+1}問 / 50`;
+  $("score").textContent=`${score}点`;
+  $("bar").style.width=`${current/50*100}%`;
+  $("definition").textContent=q.definition;
+  $("feedback").innerHTML="";
+  $("nextBtn").classList.add("hidden");
+  const opts=makeOptions(q.answer);
+  $("options").innerHTML="";
+  opts.forEach((text,i)=>{
+    const b=document.createElement("button"); b.className="option"; b.textContent=`${"ABCD"[i]}. ${text}`;
+    b.onclick=()=>answer(text,b); $("options").appendChild(b);
+  });
+}
+function answer(selected,button){
+  if(answered)return; answered=true;
+  const q=quiz[current], correct=selected===q.answer;
+  document.querySelectorAll(".option").forEach(b=>b.disabled=true);
+  document.querySelectorAll(".option").forEach(b=>{if(b.textContent.endsWith(q.answer))b.classList.add("correct")});
+  if(correct){score+=2;button.classList.add("correct");$("feedback").innerHTML='<div class="feedback ok">⭕ 正解！ +2点</div>'}
+  else{
+    button.classList.add("wrong");mistakes.push({q,selected});
+    $("feedback").innerHTML=`<div class="feedback ng">❌ 不正解。正解は「${q.answer}」です。</div>`;
+  }
+  $("score").textContent=`${score}点`;
+  $("nextBtn").textContent=current===49?"結果を見る 🎯":"次の問題 ▶";
+  $("nextBtn").classList.remove("hidden");
+}
+function nextQuestion(){
+  if(current<49){current++;renderQuestion()}else finish();
+}
+function finish(){
+  $("bar").style.width="100%";$("quiz").classList.add("hidden");$("result").classList.remove("hidden");
+  $("finalScore").textContent=score+"点";
+  $("resultText").textContent=score===100?"パーフェクト！すばらしい！":score>=80?"合格圏！もう一歩で満点です。":score>=60?"あと少し！間違えた問題を復習しましょう。":"まずは復習して、もう一度チャレンジ！";
+  saveHistory();renderHistory();$("review").classList.add("hidden");
+}
+function showReview(){
+  $("review").classList.remove("hidden");
+  $("reviewList").innerHTML=mistesToHtml();
+}
+function mistesToHtml(){
+  if(!mistakes.length)return "<p>全問正解です！復習する問題はありません。</p>";
+  return mistakes.map((m,i)=>`<div class="review-item"><span class="pill">${i+1}</span><b>${m.q.answer}</b><p>${m.q.definition}</p><div class="small">あなたの回答：${m.selected}</div></div>`).join("");
+}
+function saveHistory(){
+  const h=JSON.parse(localStorage.getItem("infoQuizHistory")||"[]");
+  h.unshift({date:new Date().toLocaleString("ja-JP"),score,correct:score/2});
+  localStorage.setItem("infoQuizHistory",JSON.stringify(h.slice(0,10)));
+}
+function renderHistory(){
+  const h=JSON.parse(localStorage.getItem("infoQuizHistory")||"[]");
+  $("history").innerHTML=h.length?h.map((x,i)=>`<div class="history">${i+1}. ${x.date} — <b>${x.score}点</b>（${x.correct}/50問正解）</div>`).join(""):"まだ履歴がありません。";
+}
+function clearHistory(){if(confirm("学習履歴を削除しますか？")){localStorage.removeItem("infoQuizHistory");renderHistory()}}
+renderHistory();
+</script>
+</body>
+</html>
